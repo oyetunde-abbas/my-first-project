@@ -1,0 +1,112 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../node_modules/.prisma/client"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String?   @unique
+  emailVerified DateTime?
+  image         String?
+  accounts      Account[]
+  sessions      Session[]
+
+  learningDNA LearningDNA?
+  contents    Content[]
+  studyEvents StudyEvent[]
+  flashcards  Flashcard[]
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+model LearningDNA {
+  id                    String   @id @default(cuid())
+  userId                String   @unique
+  varkLearningStyle     String
+  assessmentCompleted   Boolean  @default(false)
+  optimalSessionLength  Int      @default(25) // in minutes
+  fatigueThreshold      Int      @default(30) // in minutes
+  retentionDecayRate    Float    @default(0.5)
+  user                  User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Content {
+  id          String       @id @default(cuid())
+  userId      String
+  title       String
+  rawContent  String       @db.Text
+  source      String
+  createdAt   DateTime     @default(now())
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  studyEvents StudyEvent[]
+  flashcards  Flashcard[]
+}
+
+model StudyEvent {
+  id        String   @id @default(cuid())
+  userId    String
+  contentId String
+  eventType String
+  data      Json?
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  content   Content  @relation(fields: [contentId], references: [id], onDelete: Cascade)
+
+  @@index([userId, contentId])
+}
+
+model Flashcard {
+  id          String   @id @default(cuid())
+  contentId   String
+  userId      String
+  question    String
+  answer      String
+  interval    Int      @default(1)
+  easeFactor  Float    @default(2.5)
+  nextReview  DateTime @default(now())
+  content     Content  @relation(fields: [contentId], references: [id], onDelete: Cascade)
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, nextReview])
+}
